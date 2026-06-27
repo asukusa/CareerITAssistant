@@ -1,0 +1,97 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: job_parser_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-user}
+      POSTGRES_PASSWORD: ${POSTGRESQL_PASSWORD:-password}
+      POSTGRES_DB: ${POSTGRES_DB:-jobs_db}
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./db/volumes/pg_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-user} -d ${POSTGRES_DB:-jobs_db}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+  langfuse_db:
+    image: postgres:16-alpine
+    container_name: langfuse_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: langfuse_password
+      POSTGRES_DB: langfuse_db
+    volumes:
+      - ./db/volumes/langfuse_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U langfuse -d langfuse_db" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+  langfuse:
+    image: langfuse/langfuse:2
+    container_name: langfuse_server
+    restart: unless-stopped
+    depends_on:
+      langfuse_db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://langfuse:langfuse_password@langfuse_db:5432/langfuse_db
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-mysecret-please-change-in-production}
+      NEXTAUTH_URL: ${LANGFUSE_URL:-http://localhost:3000}
+      TELEMETRY_ENABLED: "false"
+      SALT: ${LANGFUSE_SALT:-mysupersecretsaltvalue1234567890}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+    networks:
+      - app-network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: it-career-assistant:latest
+    container_name: it_career_assistant
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      langfuse:
+        condition: service_started
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      LANGFUSE_HOST: http://langfuse:3000
+      HTTPS_PROXY: ""
+      HTTP_PROXY: ""
+      NO_PROXY: "db,langfuse,localhost,127.0.0.1"
+    volumes:
+      - ./resume:/app/resume
+      - ./agent_data:/app/agent_data
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/health" ]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 5
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge

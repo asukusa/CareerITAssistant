@@ -1,0 +1,55 @@
+﻿# Python артефакты
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+*.egg
+dist/
+build/
+.eggs/
+
+# Виртуальное окружение (создаётся внутри контейнера builder-стадией)
+.venv/
+venv/
+env/
+
+# Среда разработки
+.vscode/
+.idea/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Git
+.git/
+.gitignore
+
+# Тесты и документация (не нужны в runtime-образе)
+tests/
+*.md
+!README.md
+
+# Секреты и переменные окружения (монтируются через --env-file или docker-compose)
+.env
+
+# Временные файлы
+tmp/
+*.log
+debug_search_results.txt
+latest_search.json
+
+# Данные БД (монтируются как volumes)
+db/volumes/
+
+# Данные агента (монтируются как volumes)
+agent_data/
+resume/
+
+# Большие файлы
+*.png
+uv.lock~
+
+# Файлы разработчика
+test_*.py
+project_code.md
